@@ -1,0 +1,20 @@
+# Derleme
+build/
+.gradle/
+.kotlin/
+local.properties
+*.apk
+*.aab
+
+# İmza
+*.jks
+*.keystore
+
+# IDE ve işletim sistemi
+.idea/
+*.iml
+.DS_Store
+
+# Yerel notlar
+ozel/
+surum/
