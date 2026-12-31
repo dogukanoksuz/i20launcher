@@ -1,7 +1,6 @@
 package com.i20.launcher
 
 import android.annotation.SuppressLint
-import android.content.res.ColorStateList
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
@@ -24,10 +23,7 @@ object VolumePopup {
     private var view: FrameLayout? = null
     private var body: LinearLayout? = null
     private var lp: WindowManager.LayoutParams? = null
-    private var bar: SeekBar? = null
-    private var text: TextView? = null
-    private var icon: ImageView? = null
-    private var drag = false
+    private var slide: Slide? = null
     private val hide = Runnable { close() }
 
     private var look: Any? = null
@@ -37,9 +33,12 @@ object VolumePopup {
     fun prepare() {
         val app = App.instance
         if (!Tw.ready || !Settings.canDrawOverlays(app)) return
-        val now = Prefs.isNight() to Prefs.accent; val top = ZLink.top
+        val now = Look.now(); val top = ZLink.top
         if (view != null && look == now && (top == null || over === top)) return
+        if (slide?.dragging == true) return // parmak kaydırıcıdayken; sonraki değişiklikte yenilenir
+        val open = body?.visibility == View.VISIBLE
         remove(); look = now; over = top; build(app)
+        if (open) { again(); body?.visibility = View.VISIBLE; touch(true) }
     }
     fun show() {
         prepare(); val v = body ?: return
@@ -51,41 +50,25 @@ object VolumePopup {
         App.instance.getSystemService(WindowManager::class.java).updateViewLayout(view ?: return, l)
     }
     private fun build(app: App) {
-        val c = designContext(app); val p = Palette(Prefs.isNight())
+        val c = designContext(app); val p = Palette()
         val v = LinearLayout(c).apply {
-            gravity = Gravity.CENTER_VERTICAL; setPadding(c.dp(20), 0, c.dp(28), 0)
-            val r = c.dp(38).toFloat()
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, p.solid).apply { cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r) }
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(c.dp(24), c.dp(6), c.dp(24), c.dp(14)); val r = c.dp(24).toFloat()
+            background = GradientDrawable().apply { setColor(p.pane); cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r) }
         }
-        icon = ImageView(c).apply { setImageResource(R.drawable.ic_volume); setColorFilter(p.text); val q = c.dp(20); setPadding(q, q, q, q); tap { Tw.toggleMute(); again() } }
-        v.addView(icon, LinearLayout.LayoutParams(c.dp(76), c.dp(76)))
-        bar = SeekBar(c).apply {
-            max = Tw.max; splitTrack = false
-            progressTintList = ColorStateList.valueOf(p.accent[1]); thumbTintList = ColorStateList.valueOf(p.text); progressBackgroundTintList = ColorStateList.valueOf(p.dim)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar, n: Int, user: Boolean) { if (user) { Tw.set(n); again() } }
-                override fun onStartTrackingTouch(s: SeekBar) { drag = true }
-                override fun onStopTrackingTouch(s: SeekBar) { drag = false }
-            })
-        }
-        v.addView(bar, LinearLayout.LayoutParams(0, -1, 1f))
-        text = c.label(40f, p.text, 700).apply { gravity = Gravity.CENTER }
-        v.addView(text, LinearLayout.LayoutParams(c.dp(76), -2).apply { leftMargin = c.dp(8) })
-        val l = WindowManager.LayoutParams(c.dp(780), maxOf(c.dp(124), 164), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        v.addView(LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; addView(c.label(18f, p.text, 700, "Ses"), LinearLayout.LayoutParams(0, -2, 1f)); addView(c.label(15f, p.dim, 500, "Sessize almak için simgeye dokun")) }, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = c.dp(4); rightMargin = c.dp(4) })
+        slide = Slide(c, p, R.drawable.ic_volume, "Ses", { Tw.max }, { Tw.volume }, Tw::set, Tw::toggleMute) { Tw.mute }.apply { touched = ::again }
+        v.addView(slide, LinearLayout.LayoutParams(-1, c.dp(84)).apply { topMargin = c.dp(10) })
+        val l = WindowManager.LayoutParams(c.dp(780), maxOf(c.dp(152), 166), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; windowAnimations = 0 }
         app.getSystemService(WindowManager::class.java).addView(FrameLayout(c).also { it.addView(v.apply { visibility = View.INVISIBLE }, FrameLayout.LayoutParams(-1, -1)); view = it }, l)
         body = v; lp = l; update()
     }
     private fun again() { main.removeCallbacks(hide); main.postDelayed(hide, 2900) }
-    fun update() {
-        if (view == null) return
-        text?.text = Tw.volume.toString(); icon?.alpha = if (Tw.mute || Tw.volume == 0) .35f else 1f
-        if (!drag) bar?.progress = Tw.volume
-    }
-    private fun close() { drag = false; body?.visibility = View.INVISIBLE; touch(false) }
+    fun update() { if (view != null) slide?.update() }
+    private fun close() { if (slide?.dragging == true) return again(); body?.visibility = View.INVISIBLE; touch(false) }
     private fun remove() {
         main.removeCallbacks(hide); view?.let { App.instance.getSystemService(WindowManager::class.java).removeViewImmediate(it) }
-        view = null; body = null; lp = null; bar = null; text = null; icon = null; drag = false
+        view = null; body = null; lp = null; slide = null
     }
 }

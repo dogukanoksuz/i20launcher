@@ -31,7 +31,7 @@ object Hotspot {
         app.contentResolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.AIRPLANE_MODE_ON), false, object : ContentObserver(main) {
             override fun onChange(self: Boolean) {
                 val now = airplane(); val opened = wasAirplane && !now; wasAirplane = now
-                if (now) { main.removeCallbacksAndMessages(null); ours = false } else if (opened) wake()
+                if (now) { Car.save(); main.removeCallbacksAndMessages(null); ours = false } else if (opened) wake()
             }
         })
     }

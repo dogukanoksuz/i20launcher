@@ -28,19 +28,20 @@ class App : Application() {
             main.postDelayed(this, REST)
         }
     }
-    fun wake() { woke = true; main.removeCallbacks(rest); main.postDelayed(rest, REST) }
-    fun sleep() = main.removeCallbacks(rest)
+    fun wake() { woke = true; Car.driveFrom = android.os.SystemClock.elapsedRealtime(); Trip.reset(); timer() }
+    private fun timer() { main.removeCallbacks(rest); main.postDelayed(rest, REST - (android.os.SystemClock.elapsedRealtime() - Car.driveFrom).coerceAtLeast(0) % REST) }
 
     override fun onCreate() {
         super.onCreate()
-        instance = this;
+        instance = this
         Prefs.init(this)
+        Car.init(this); Look.check()
         ZLink.init(this)
         // Ağır işler arka planda; ekran bunları beklemeden açılır
-        Meshes.preload(this); Apps.load()
+        Apps.load()
         kotlin.concurrent.thread { for (w in intArrayOf(700, 600, 500)) Fonts[w] }
         main.postDelayed(::unit, 3000) // ekran açılmadan başlatıldıysa
-        wake()
+        if (Car.resumed) { woke = false; timer() } else wake()
     }
     private var unitOn = false
     /** Teyp servisine bağlanmak ana iş parçacığını tutar; ilk görüntüden sonra yapılır. */
@@ -60,35 +61,50 @@ fun designContext(base: Context): Context {
     return base.createConfigurationContext(c)
 }
 
-/** Tek yazı tipi, değişken kalınlık (assets/inter.ttf, OFL). */
+/** Inter, uygulamayla gelir (assets/inter.ttf, OFL, değişken kalınlık). */
 object Fonts {
     private val cache = java.util.concurrent.ConcurrentHashMap<Int, android.graphics.Typeface>()
-    operator fun get(w: Int) = cache.getOrPut(w) {
-        android.graphics.Typeface.Builder(App.instance.assets, "inter.ttf").setFontVariationSettings("'wght' $w, 'opsz' 32").setWeight(w).build()
-    }
+    operator fun get(w: Int): android.graphics.Typeface = cache.getOrPut(w) { android.graphics.Typeface.Builder(App.instance.assets, "inter.ttf").setFontVariationSettings("'wght' $w, 'opsz' 32").setWeight(w).build() }
 }
 
-class Palette(val night: Boolean) {
+/** Renkler ve yüzeyler. Ekran hep koyudur; vurgu rengini kullanıcı seçer. */
+class Palette {
     companion object {
-        val accents = listOf("Gün batımı" to intArrayOf(0xFFFFA26B.toInt(), 0xFFFF6F52.toInt()), "Buz" to intArrayOf(0xFFC3E2FF.toInt(), 0xFF82BCF7.toInt()),
-            "Nane" to intArrayOf(0xFFB4F0CF.toInt(), 0xFF67D3A0.toInt()), "Beyaz" to intArrayOf(0xFFFFFFFF.toInt(), 0xFFDDE2EA.toInt()))
+        /** Ad, geçişin açık ve koyu ucu */
+        val accents = listOf(
+            Triple("Mavi", 0xFF5B9BF0, 0xFF3478E0), Triple("Turkuaz", 0xFF2CB9C0, 0xFF128791), Triple("Yeşil", 0xFF3DBE74, 0xFF1C9150), Triple("Altın", 0xFFD9A326, 0xFFA87608), Triple("Turuncu", 0xFFF58A3C, 0xFFD6600F),
+            Triple("Kırmızı", 0xFFEE5565, 0xFFCB2A3F), Triple("Pembe", 0xFFEC5FA3, 0xFFC8357D), Triple("Mor", 0xFF9A76EC, 0xFF7047CC), Triple("Lacivert", 0xFF6A80DE, 0xFF3F55B8), Triple("Gri", 0xFF8A919E, 0xFF5D6470))
     }
-    val accent = accents[Prefs.accent.coerceIn(accents.indices)].second
-    val onAccent = 0xFF1B100C.toInt()
-    val text = if (night) 0xFFF6F5F8.toInt() else 0xFF10161D.toInt()
-    val dim = if (night) 0xFFBBBED0.toInt() else 0xFF394651.toInt()
-    val alert = if (night) 0xFFFF9385.toInt() else 0xFF9E1C14.toInt()
-    val solid = if (night) intArrayOf(0xFF12152A.toInt(), 0xFF090B14.toInt()) else intArrayOf(0xFFE3EAF0.toInt(), 0xFFCDD7DF.toInt())
-    private val glass = if (night) intArrayOf(0x9E1E2238.toInt(), 0xB80D0F1C.toInt()) else intArrayOf(0xC7FFFFFF.toInt(), 0x9EFFFFFF.toInt())
-    private val edge = if (night) 0x24FFFFFF else 0x99FFFFFF.toInt()
-    val tile = if (night) 0x17FFFFFF else 0x14101C28
+    val accent = accents[Prefs.accent.coerceIn(accents.indices)].let { intArrayOf(it.second.toInt(), it.third.toInt()) }
+    val onAccent = -1
+    val text = -1
+    val dim = 0xFFA9ACB2.toInt()
+    val alert = 0xFFFF6961.toInt()
+    /** Sayfa zemini */
+    val page = 0xFF121316.toInt()
+    /** Uygulama alanındaki panel ve içindeki satırlar */
+    val pane = 0xFF1A1C1F.toInt()
+    val row = 0xFF26282C.toInt()
+    val edge = 0x26FFFFFF
+    /** Buzlu camın rengi: bulanık haritanın üstüne sürülür */
+    val frost = 0x9E34363D.toInt()
+    val track = 0xFF45484F.toInt()
+    val tile = 0xFF36383D.toInt()
 
-    private fun ripple(g: GradientDrawable) = RippleDrawable(ColorStateList.valueOf(if (night) 0x33FFFFFF else 0x22000000), g, g)
-    /** Büyük yüzeyler: yarı saydam, ince ışıklı kenar. */
-    fun glass(c: Context, r: Int) = ripple(GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, glass).apply { cornerRadius = c.dp(r).toFloat(); setStroke(c.dp(1), edge) })
-    fun tile(c: Context, r: Int, color: Int = tile) = ripple(GradientDrawable().apply { setColor(color); cornerRadius = c.dp(r).toFloat() })
+    private fun ripple(g: GradientDrawable) = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), g, g)
+    fun box(c: Context, r: Int, color: Int, line: Boolean = false) = ripple(GradientDrawable().apply { setColor(color); cornerRadius = c.dp(r).toFloat(); if (line) setStroke(c.dp(1), edge) })
+    /** Haritanın üstündeki cam kartın dokunma tepkisi; camın kendisini [MapView] çizer. */
+    fun clear(c: Context, r: Int) = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, GradientDrawable().apply { setColor(-1); cornerRadius = c.dp(r).toFloat() })
+    /** Düz zemindeki cam: arkasında bulanıklaşacak bir şey yoktur, aynı renk ve kenar. */
+    fun glass(c: Context, r: Int) = ripple(GradientDrawable().apply { setColor(0xD9202227.toInt()); cornerRadius = c.dp(r).toFloat(); setStroke(c.dp(1), edge) })
+    fun tile(c: Context, r: Int, color: Int = tile) = box(c, r, color)
     fun accent(c: Context, r: Int) = ripple(GradientDrawable(GradientDrawable.Orientation.TL_BR, accent).apply { cornerRadius = c.dp(r).toFloat() })
-    fun page() = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, solid)
+    /** Uygulama simgesi zemini: üstten hafif aydınlık. */
+    fun badge(c: Context, color: Int) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(lift(color), color)).apply { cornerRadius = c.dp(12).toFloat() }
+    private fun lift(c: Int): Int {
+        val k = { v: Int -> (v + (255 - v) * .14f).toInt() }
+        return android.graphics.Color.rgb(k(android.graphics.Color.red(c)), k(android.graphics.Color.green(c)), k(android.graphics.Color.blue(c)))
+    }
 }
 
 fun Context.label(size: Float, color: Int, weight: Int = 500, t: CharSequence = "") = android.widget.TextView(this).apply {

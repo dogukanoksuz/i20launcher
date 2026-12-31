@@ -2,9 +2,6 @@ package com.i20.launcher
 
 import android.content.Context
 import android.content.SharedPreferences
-import java.util.Calendar
-import java.util.TimeZone
-import kotlin.math.*
 
 object Prefs {
     private lateinit var p: SharedPreferences
@@ -24,46 +21,35 @@ object Prefs {
     var cover: Boolean get() = p.getBoolean("cover", true); set(v) = p.edit().putBoolean("cover", v).apply()
     /** İzleme kapalıyken CarPlay görüntüsü için beklenen saniye. */
     var wait: Int get() = p.getInt("wait", 8); set(v) = p.edit().putInt("wait", v).apply()
-    /** 0 otomatik, 1 gündüz, 2 gece */
-    var theme: Int get() = p.getInt("theme", 0); set(v) = p.edit().putInt("theme", v).apply()
     var name: String get() = p.getString("name", "")!!; set(v) = p.edit().putString("name", v).apply()
     var plate: String get() = p.getString("plate", "")!!; set(v) = p.edit().putString("plate", v).apply()
-    /** 0 otomatik, 1 yüksek, 2 orta, 3 düşük */
-    var quality: Int get() = p.getInt("quality", 0); set(v) = p.edit().putInt("quality", v).apply()
-    /** Otomatikte ölçülen kademe: 2 yüksek .. 0 düşük */
-    var autoQuality: Int get() = p.getInt("autoq", 2); set(v) = p.edit().putInt("autoq", v).apply()
     /** Alt bardaki butonların uygulamaları: chrome, youtube, map, phone */
     fun app(k: String): String? = p.getString(k, when (k) { "chrome" -> "com.android.chrome"; "youtube" -> "com.google.android.youtube"; else -> null })
     fun setApp(k: String, v: String?) = p.edit().putString(k, v).apply()
+    /** Uygulama alanı: 0 harita ve müzik yan yana, 1 tam harita, 2 tam müzik */
+    var pane: Int get() = p.getInt("alan2", 1); set(v) = p.edit().putInt("alan2", v).apply()
+    /** Far yanınca teyp ekranı kısmasın: gece parlaklığı gündüzküyle aynı tutulur. */
+    var sameLight: Boolean get() = p.getBoolean("samelight", true); set(v) = p.edit().putBoolean("samelight", v).apply()
+    /** Kullanıcının seçtiği parlaklık, 1-10; seçmediyse -1 */
+    var bright: Int get() = p.getInt("bright", -1); set(v) = p.edit().putInt("bright", v).apply()
+    /** Son bilinen yol ya da yer adı ve gidiş yönü: GPS yokken de görünür. */
+    var road: String get() = p.getString("road", "")!!; set(v) { if (v != road) p.edit().putString("road", v).apply() }
+    var turn: Float get() = p.getFloat("turn", 0f); set(v) = p.edit().putFloat("turn", v).apply()
+    var placeAt: Long get() = p.getLong("placeat", 0); set(v) = p.edit().putLong("placeat", v).apply()
     /** Palette.accents sırası */
-    var accent: Int get() = p.getInt("accent", 0); set(v) = p.edit().putInt("accent", v).apply()
+    var accent: Int get() = p.getInt("renk", 0); set(v) = p.edit().putInt("renk", v).apply()
+    /** Son bilinen far durumu: 1 yanıyor, 0 sönük, -1 teyp bildirmiyor. Saklanır ki açılışta araç doğru görünsün. */
+    var lights: Int get() = p.getInt("lights", -1); set(v) = p.edit().putInt("lights", v).apply()
+    /** Kontak açıkken ekran sönerse geri aç. */
+    var stayOn: Boolean get() = p.getBoolean("stayon", true); set(v) = p.edit().putBoolean("stayon", v).apply()
     var speed: Boolean get() = p.getBoolean("speed", true); set(v) = p.edit().putBoolean("speed", v).apply()
     /** km/sa, 0 kapalı */
     var limit: Int get() = p.getInt("limit", 0); set(v) = p.edit().putInt("limit", v).apply()
     var belt: Boolean get() = p.getBoolean("belt", true); set(v) = p.edit().putBoolean("belt", v).apply()
     var rest: Boolean get() = p.getBoolean("rest", true); set(v) = p.edit().putBoolean("rest", v).apply()
+    /** Daha önce GPS konumu alındı mı? */
+    val placed get() = p.contains("lat")
     // Konum yoksa Türkiye'nin ortası.
     var lat: Float get() = p.getFloat("lat", 39f); set(v) = p.edit().putFloat("lat", v).apply()
     var lon: Float get() = p.getFloat("lon", 35f); set(v) = p.edit().putFloat("lon", v).apply()
-
-    /** Temanın gökyüzü: elle seçilen temada sabit, otomatikte gerçek güneş. */
-    fun sky(now: Long = System.currentTimeMillis()): Float = when (theme) {
-        1 -> 30f; 2 -> -9f; else -> sunAltitude(now, lat.toDouble(), lon.toDouble()).toFloat()
-    }
-
-    fun isNight(now: Long = System.currentTimeMillis()) = when (theme) {
-        1 -> false; 2 -> true; else -> sunAltitude(now, lat.toDouble(), lon.toDouble()) < -0.8
-    }
-
-    /** Güneşin ufuktan yüksekliği (derece). İnternetsiz hesap. */
-    fun sunAltitude(ms: Long, lat: Double, lon: Double): Double {
-        val c = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = ms }
-        val h = c.get(Calendar.HOUR_OF_DAY) + c.get(Calendar.MINUTE) / 60.0
-        val g = 2 * PI / 365 * (c.get(Calendar.DAY_OF_YEAR) - 1 + (h - 12) / 24)
-        val eq = 229.18 * (0.000075 + 0.001868 * cos(g) - 0.032077 * sin(g) - 0.014615 * cos(2 * g) - 0.040849 * sin(2 * g))
-        val d = 0.006918 - 0.399912 * cos(g) + 0.070257 * sin(g) - 0.006758 * cos(2 * g) + 0.000907 * sin(2 * g)
-        val ha = Math.toRadians((h * 60 + eq + 4 * lon) / 4 - 180)
-        val la = Math.toRadians(lat)
-        return Math.toDegrees(asin(sin(la) * sin(d) + cos(la) * cos(d) * cos(ha)))
-    }
 }

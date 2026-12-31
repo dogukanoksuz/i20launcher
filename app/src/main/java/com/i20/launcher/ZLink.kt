@@ -45,6 +45,9 @@ object ZLink {
     val log = ArrayDeque<String>()
 
     var state = State.IDLE; private set
+    var connectedAt = 0L; private set
+    /** Emülatör denemesi: bağlantı durumunu taklit eder. */
+    fun demo(s: Int, step: Int) { state = State.values()[s]; stage = step; changed() }
     /** Ana ekran önde mi? Değilse asla kendiliğimizden ekran değiştirmeyiz (ör. geri görüş kamerası). */
     var homeVisible = false
         set(v) { if (field && !v) { homeLeft = SystemClock.elapsedRealtime(); pushedAway() }; field = v
@@ -58,7 +61,7 @@ object ZLink {
      * bu yüzden ana ekran arkaya itildiği an örtülür. Gelen ZLink değilse örtü hemen kalkar. */
     private fun pushedAway() {
         val now = SystemClock.elapsedRealtime()
-        if (state != State.CONNECTING || curtain != null || userOpened || !Prefs.cover || now - wokeAt > 20_000 || now - ownLaunch < 1500 || !Settings.canDrawOverlays(app)) return
+        if (state != State.CONNECTING || !Car.interactive || curtain != null || userOpened || !Prefs.cover || now - wokeAt > 20_000 || now - ownLaunch < 1500 || !Settings.canDrawOverlays(app)) return
         // Teyp bazen bizim ana ekranımızı yeniden açıyor: hemen geri geldiyse örtüyü harcama
         main.postDelayed({ if (!homeVisible && curtain == null && state == State.CONNECTING) coverPushed() }, 80)
     }
@@ -68,7 +71,7 @@ object ZLink {
     }
     /** Teyp açılırken ana ekran gelmeden bağlantı fark edildi: ana ekran gelince CarPlay'e geç. */
     private var pending = false
-    private fun changed() { home?.showStatus(); curtain?.showStatus() }
+    private fun changed() { PhoneSong.check(); home?.showStatus(); curtain?.showStatus() }
     /** Ana ekran geçiş animasyonunu yapıp [open] çağırır. */
     var onReady: (() -> Unit)? = null
 
@@ -89,10 +92,27 @@ object ZLink {
 
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            note(if (i.action == Intent.ACTION_SCREEN_ON) "Teyp uyandı" else "Teyp uyudu")
-            if (i.action == Intent.ACTION_SCREEN_ON) { wokeAt = SystemClock.elapsedRealtime(); App.instance.wake(); autoStart() } else { App.instance.sleep(); reset(); set(State.IDLE) }
+            mark(if (i.action == Intent.ACTION_SCREEN_ON) "Ekran açıldı" else "Ekran kapandı")
+            if (i.action == Intent.ACTION_SCREEN_ON) { Car.screenOn(); settle(); autoStart() } else { darkAt = SystemClock.elapsedRealtime(); Car.screenOff() }
         }
     }
+    /** Ekran kapanınca hiçbir şey sıfırlanmaz; açılınca ne kadar kapalı kaldığına bakılır. Kısaysa marştır, durum korunur.
+     * Ana ekran bazen sistemin "ekran açıldı" haberinden önce gelir, o yüzden ikisi de çağırır. */
+    private var darkAt = 0L
+    fun settle() {
+        if (darkAt == 0L || !Car.interactive) return
+        val gap = SystemClock.elapsedRealtime() - darkAt; darkAt = 0L; wokeAt = SystemClock.elapsedRealtime()
+        if (gap < Car.BLIP) return mark("Kısa kesinti (${gap / 1000.0} sn), durum korundu")
+        App.instance.wake(); reset(); set(State.IDLE)
+    }
+    /** Kontak gidip geldi. Teyp bu sırada ZLink'i kapatır; ekran sıfırlanmadan yeniden başlatılır. */
+    fun ignition(gap: Long) {
+        settle(); if (gap >= Car.BLIP) return
+        mark("Kontak ${gap / 1000.0} sn sonra geri geldi"); wokeAt = SystemClock.elapsedRealtime()
+        if (state == State.CONNECTING) Prefs.zlink?.let(::launch) else autoStart()
+    }
+    /** Far, renk ya da yerleşim değişti. */
+    fun lookChanged() { home?.lookChanged(); curtain?.lookChanged(); spare?.lookChanged(); VolumePopup.prepare() }
 
     /** Geri vites: kamera örtünün altında kalmasın. */
     private val reverse = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { note("Geri vites"); if (curtain != null) { waiting = false; dropCurtain() } } }
@@ -108,7 +128,7 @@ object ZLink {
             note("Yayın: ${i.action} [$extras]")
             when (i.getStringExtra("status")?.uppercase(Locale.ROOT)) {
                 "ACTION_ZJ_PHONEFOUND" -> found()
-                "MAIN_PAGE_SHOW" -> { page = true; if (state == State.CONNECTING) cover() else if (waiting) soon(2300) }
+                "MAIN_PAGE_SHOW" -> { page = true; again(); if (state == State.CONNECTING) cover() else if (waiting) soon(2300) }
                 "MAIN_PAGE_HIDDEN" -> { page = false; if (curtain != null && homeVisible) dropCurtain() }
                 "CONNECTED" -> { i.getStringExtra("phoneMode")?.let { Prefs.wireless = it.contains("wireless") }; connected() }
                 "MAIN_AUDIO_START" -> { audio = true; alive("ses başladı"); changed() }
@@ -130,10 +150,14 @@ object ZLink {
     var audio: Boolean? = null; private set
     /** Çalan şarkının kapağı: ZLink bunu /sdcard/cp.jpg dosyasına yazar. */
     var cover: android.graphics.Bitmap? = null; private set
+    private var beside = ""
+    private fun abs(v: Long) = if (v < 0) -v else v
     fun loadCover() {
         try {
             val f = java.io.File(android.os.Environment.getExternalStorageDirectory(), "cp.jpg")
             if (System.currentTimeMillis() - f.lastModified() > SystemClock.elapsedRealtime()) return // önceki açılıştan
+            // Kapakla birlikte yazılan başka dosya varsa rapora geçsin: şarkı adı orada olabilir
+            f.parentFile?.listFiles()?.filter { it != f && it.isFile && abs(it.lastModified() - f.lastModified()) < 5000 }?.joinToString { "${it.name} (${it.length()} bayt)" }?.takeIf { it.isNotEmpty() && it != beside }?.let { beside = it; note("Kapakla birlikte yazılan: $it") }
             android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 3 })?.let { cover = it; changed() }
         } catch (e: Exception) { note("Kapak okunamadı: ${e.message}") }
     }
@@ -170,6 +194,10 @@ object ZLink {
         reset()
         startedAt = SystemClock.elapsedRealtime()
         set(State.CONNECTING)
+        val found = launch(pkg)
+        main.postDelayed(::fallback, if (found) TIMEOUT else 800); main.postDelayed(::prepare, 2000)
+    }
+    private fun launch(pkg: String): Boolean {
         val targets = START.flatMap { a ->
             app.packageManager.queryBroadcastReceivers(Intent(a).setPackage(pkg), 0)
                 .filter { it.activityInfo.exported }
@@ -181,7 +209,7 @@ object ZLink {
             try { app.sendBroadcast(it.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES or Intent.FLAG_RECEIVER_FOREGROUND)); step(1); note("Gönderildi: ${it.action}") }
             catch (e: SecurityException) { note("Reddedildi: ${it.action}: ${e.message}") }
         }
-        main.postDelayed(::fallback, if (targets.isEmpty()) 800 else TIMEOUT); main.postDelayed(::prepare, 2000)
+        return targets.isNotEmpty()
     }
 
     fun retry() { reset(); set(State.IDLE); start() }
@@ -192,7 +220,7 @@ object ZLink {
         if (state == State.CONNECTED) return
         if (startedAt > 0) note("Bağlandı (${(SystemClock.elapsedRealtime() - startedAt) / 1000.0} sn)")
         main.removeCallbacksAndMessages(null)
-        state = State.CONNECTED; MediaService.refresh(); if (late) loadCover()
+        state = State.CONNECTED; connectedAt = SystemClock.elapsedRealtime(); MediaService.refresh(); if (late) loadCover()
         val switch = curtain != null || (Prefs.autoSwitch && homeVisible)
         if (!switch) { pending = late && SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime() < 30_000; stage = 4; changed(); return }
         enter(late)
@@ -243,6 +271,18 @@ object ZLink {
     }
 
     /** Kullanıcı butona bastı: ZLink'i olduğu gibi göster. */
+    // CarPlay'in kendi ekranları. ZLink'in direksiyon tuşları için kullandığı kodlar.
+    const val MAP = 1504; const val PHONE = 1505; const val PLAYING = 1507; const val HOME = 1508
+    private var want = 0; private var wantAt = 0L
+    /** CarPlay bağlıysa onu istenen ekranda açar. Bağlı değilse false: çağıran teypteki uygulamayı açar. */
+    fun show(code: Int): Boolean {
+        if (state != State.CONNECTED || Prefs.zlink == null) return false
+        if (curtain != null) leave()
+        want = code; wantAt = SystemClock.elapsedRealtime(); ask(); return openByUser()
+    }
+    private fun ask() { note("CarPlay ekranı istendi: $want"); app.sendBroadcast(Intent(STATUS_ACTION).setPackage(Prefs.zlink).putExtra("command", "REQ_SPEC_FUNC_CMD").putExtra("specFuncCode", want)) }
+    /** ZLink arkadayken gelen isteği kaçırabilir; öne gelince bir kez daha istenir. */
+    private fun again() { if (want != 0 && SystemClock.elapsedRealtime() - wantAt < 4000) main.postDelayed({ if (want != 0) { ask(); want = 0 } }, 300) }
     fun openByUser(): Boolean { userOpened = true; return open() }
 
     fun open(): Boolean {
@@ -270,8 +310,8 @@ object ZLink {
         val lp = WindowManager.LayoutParams(m.widthPixels - 1, m.heightPixels, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-            PixelFormat.OPAQUE).apply { gravity = 51; alpha = 0f; windowAnimations = 0; if (Build.VERSION.SDK_INT >= 30) { fitInsetsTypes = 0 }
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
+            PixelFormat.OPAQUE).apply { gravity = android.view.Gravity.TOP or android.view.Gravity.LEFT; alpha = 0f; windowAnimations = 0; if (Build.VERSION.SDK_INT >= 30) { fitInsetsTypes = 0 }
+                if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         app.getSystemService(WindowManager::class.java).addView(v, lp)
         return v
     }
@@ -287,7 +327,7 @@ object ZLink {
         app.getSystemService(WindowManager::class.java).updateViewLayout(v, l)
         v.prebuild(if (ready) null else home)
         // Önce ekrana gelsin; GPS, saat ve 3D sahne ondan sonra başlar
-        v.reveal { if (curtain === v) { v.start(); home?.let(v::continueFrom); v.car.flashing = true }; note("Örtü ekranda: ${SystemClock.elapsedRealtime() - t} ms, önceden hazır=$ready"); if (curtain === v) { up = true; onUp?.invoke(); onUp = null } }
+        v.reveal { if (curtain === v) { v.start(); home?.let(v::continueFrom); }; note("Örtü ekranda: ${SystemClock.elapsedRealtime() - t} ms, önceden hazır=$ready"); if (curtain === v) { up = true; onUp?.invoke(); onUp = null } }
         VolumePopup.prepare() // örtünün üstünde kalsın
     }
     private var up = false
@@ -309,9 +349,19 @@ object ZLink {
 
     fun note(s: String) {
         android.util.Log.i("i20", s)
-        log.addFirst(SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(Date()) + "  " + s)
-        while (log.size > 600) log.removeLast()
+        synchronized(log) { log.addFirst(clock.format(Date()) + "  " + s); while (log.size > 600) log.removeLast() }
     }
+    private val clock = SimpleDateFormat("HH:mm:ss", Locale.ROOT)
+    private val day = SimpleDateFormat("dd.MM HH:mm:ss", Locale.ROOT)
+    private val disk = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val diary get() = java.io.File(App.instance.filesDir, "gunluk.txt")
+    /** Kontak, ekran ve far olayları: launcher kapatılsa da kaybolmasın diye diske de yazılır. */
+    fun mark(s: String) {
+        note(s); val line = synchronized(log) { day.format(Date()) } + "  " + s + "\n"
+        disk.execute { try { val f = diary; if (f.length() > 60_000) f.writeText(f.readText().takeLast(30_000).substringAfter('\n')); f.appendText(line) } catch (_: Exception) {} }
+    }
+    /** En yeni üstte. */
+    fun diary(n: Int) = try { diary.readLines().takeLast(n).reversed().joinToString("\n") } catch (_: Exception) { "" }
 
     /** Mühendis, fabrika ve teyp üreticisinin dışarıya açık ekranları. Hiçbiri açılmaz: aralarında sıfırlama ekranı olabilir. */
     private fun hidden(): String {
@@ -339,19 +389,22 @@ object ZLink {
         return """i20 Launcher $own
 Cihaz: ${Build.MANUFACTURER} ${Build.MODEL} | ${Build.BOARD} ${Build.HARDWARE} | Android ${Build.VERSION.RELEASE} API ${Build.VERSION.SDK_INT}
 Yapı: ${Build.DISPLAY}
-GPU: ${CarView.gpu} | kalite ${Prefs.quality}/${Prefs.autoQuality}
 Bellek: boş ${mem.availMem / mb} / ${mem.totalMem / mb} MB | Depo: boş ${st.availableBytes / mb} / ${st.totalBytes / mb} MB | Açık kalma: ${SystemClock.elapsedRealtime() / 60000} dk
 İzinler: üstte=${Settings.canDrawOverlays(app)} izleme=${WatchService.instance != null}
 Ses: ${(0..5).joinToString { "$it=${am.getStreamVolume(it)}/${am.getStreamMaxVolume(it)}" }} sabit=${am.isVolumeFixed}
+Şarkı bağlantısı: ${PhoneSong.status}, ad ${if (PhoneSong.known) "var" else "yok"}, süre ${PhoneSong.duration / 1000} sn
 Müzik: ${c?.packageName} durum=${ps?.state} eylem=${ps?.actions} alanlar=${c?.metadata?.keySet()?.joinToString()}
 ZLink durumu: $state aşama $stage
-Teyp sesi: ${Tw.volume}/${Tw.max} sessiz=${Tw.mute} | parlaklık ${Tw.light} | akü ${Tw.volts}
+Teyp sesi: ${Tw.volume}/${Tw.max} sessiz=${Tw.mute} | parlaklık ${Tw.light} | akü ${Tw.volts} | far ${Prefs.lights} | kontak ${Car.power}
+
+== Kontak, ekran ve far
+${diary(200)}
 
 == ZLink
 ${report()}
 
 == Kayıt
-${log.joinToString("\n")}
+${synchronized(log) { log.joinToString("\n") }}
 
 == adb
 ${Adb.dump()}

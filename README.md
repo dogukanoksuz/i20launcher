@@ -2,7 +2,7 @@
 
 Android araç teypleri için çevrimdışı, sade bir ana ekran. Kablosuz CarPlay'i ZLink üzerinden arkada bağlar, bekleme ekranlarını gizler ve görüntü hazır olunca CarPlay'e geçer.
 
-![Ana ekran](docs/ekranlar/1-ana-ekran-gece.png)
+![Ana ekran](docs/ekranlar/02-far-yanik.jpg)
 
 > *An offline home screen for Topway-based Android head units. It connects wireless CarPlay through ZLink in the background, hides the loading screens and switches over when the picture is ready. The interface is in Turkish.*
 
@@ -23,69 +23,78 @@ Android araç teypleri için çevrimdışı, sade bir ana ekran. Kablosuz CarPla
 
 ## Ekran görüntüleri
 
+| Far sönük | Far yanık |
+|---|---|
+| ![Dururken, far sönük](docs/ekranlar/01-far-sonuk.jpg) | ![Dururken, far yanık](docs/ekranlar/02-far-yanik.jpg) |
+| ![Sürerken, far sönük](docs/ekranlar/03-surus-far-sonuk.jpg) | ![Sürerken, far yanık](docs/ekranlar/04-surus-far-yanik.jpg) |
+
 | | |
 |---|---|
-| ![Gündüz görünümü](docs/ekranlar/2-ana-ekran-gunduz.png) | ![CarPlay bağlanıyor](docs/ekranlar/3-carplay-baglaniyor.png) |
-| ![Hızlı ayarlar](docs/ekranlar/4-hizli-ayarlar.png) | ![Uygulamalar](docs/ekranlar/5-uygulamalar.png) |
-| ![Ayarlar](docs/ekranlar/6-ayarlar.png) | |
+| ![Tam müzik](docs/ekranlar/05-muzik.jpg) | ![CarPlay bağlanıyor](docs/ekranlar/11-carplay-baglaniyor.jpg) |
+| ![Uygulamalar](docs/ekranlar/06-uygulamalar.jpg) | ![Hızlı ayarlar](docs/ekranlar/09-hizli-ayarlar.jpg) |
+| ![Ayarlar](docs/ekranlar/07-ayarlar.jpg) | ![CarPlay ayarları](docs/ekranlar/08-ayarlar-carplay.jpg) |
+| ![Ses penceresi](docs/ekranlar/10-ses.jpg) | |
 
 ## Özellikler
 
 ### CarPlay
 - Teyp açılınca veya uykudan uyanınca ZLink'i arkada başlatır.
 - ZLink'in yeşil ve beyaz bekleme ekranlarını kendi ekranıyla örter.
-- Bağlantıyı dört aşamada gösterir: ZLink başlatıldı, iPhone bulundu, iPhone bağlandı, CarPlay ekranı hazır.
+- Bağlanırken alt sıradaki CarPlay düğmesi genişler ve hangi aşamada olduğunu yazar; bağlanınca yeşile döner.
 - Görüntü hazır olunca CarPlay'e kendiliğinden geçer. Başka bir uygulama açıksa araya girmez.
 - CarPlay'in Wi-Fi ağını uyanışta erkenden açar. Telefon 30 saniye içinde gelmezse kapatır.
-- Bağlantı kurulamazsa CarPlay düğmesinde **Tekrar dene** çıkar.
+- CarPlay bağlıyken alt sıradaki düğmeler CarPlay'e geçer: Harita, Telefon ve Müzik kendi ekranını, YouTube, tarayıcı ve ayarlar CarPlay'in ana ekranını açar. Uygulamalar düğmesi hep teybin listesini açar. Bağlı değilken teypteki uygulamalar açılır. Komutları ZLink'in sürümü desteklemiyorsa yalnızca CarPlay öne gelir.
+- Bağlantı kurulamazsa CarPlay düğmesi kırmızıya döner, dokununca yeniden dener.
 - Geri vitese takılınca örtüyü kaldırır, kamera görüntüsü altta kalmaz.
 
-### 3D araç
-- OpenGL ES 2 ile gerçek zamanlı çizilen, dokunarak döndürülebilen Hyundai i20 modeli.
-- Ön ve arka plakada senin yazdığın plaka görünür.
-- Gökyüzü ve ışık, güneşin konumuna göre gündüzden geceye değişir. Hesap internet istemez.
-- Yol, GPS hızına göre akar.
-- Bağlantı sırasında araç öne döner ve selektör yapar.
-- Teyp zorlanırsa grafik kalitesi kendiliğinden düşer. Araç dururken yeniden çizim yapılmaz.
-
 ### Ana ekran
-- Saat, tarih ve günün saatine göre isimli karşılama.
-- Alt çubukta CarPlay, Chrome, YouTube, Harita, Telefon ve Uygulamalar düğmeleri. Chrome, YouTube, Harita ve Telefon düğmelerinin açtığı uygulama değiştirilebilir.
+- **Sürüş paneli (solda):** hız ve araç; yanında far simgesi ve akü voltajı. Araç dururken bu sürüşün süresi, mesafesi, ortalama ve en yüksek hızı da görünür; CarPlay açıkken de sayılır. Araç dururken önden, sürerken şeritlerin arasında arkadan görünür. Üstünde senin plakan yazar.
+- **Uygulama alanı (sağda):** harita ve müzik yan yana, tam harita ya da tam müzik. Kartların köşesindeki büyütme düğmesiyle ya da aradaki tutamağı kaydırarak değişir. Uygulama listesi ve ayarlar da burada açılır.
+- **Alt sıra:** ses ve parlaklık ayarı, CarPlay ve uygulama düğmeleri.
+- Araç hazır resimdir, canlı çizilmez; teybi yormaz.
+- Ekran hep koyudur. Farı yakınca ekrandaki aracın farları ve stopları da yanar, sürerken önündeki yol aydınlanır.
 - Türkçe sıralı uygulama listesi. Yeni yüklenen uygulamalar kendiliğinden eklenir.
 
+### İnternetsiz harita
+Uygulama alanındaki harita gerçek Türkiye haritasıdır.
+- Bütün yollar, sokaklar, sular, yeşil alanlar ve yer adları uygulamanın içindedir, internet istemez.
+- Konum izni ve GPS anteni ister. Harita GPS'le kayar, gidiş yönüne döner, hızlanınca uzaklaşır. Bulunduğun yolun adı işaretin altında yazar.
+- Rota tarifi, arama ve trafik yoktur. Dokununca CarPlay'deki harita, CarPlay bağlı değilse seçtiğin harita uygulaması açılır.
+- GPS yokken son bilinen yeri gri işaretle gösterir. Türkiye dışında "Bu bölgenin haritası yok" yazar.
+- Araç dururken yeniden çizilmez.
+
 ### Müzik ve ses
-- Çalan şarkının adı, sanatçısı, kapağı ve ilerleme çubuğu.
-- CarPlay'de büyük kapak resmi ve oynatma düğmeleri.
+- Çalan şarkının adı, sanatçısı, kapağı ve ilerleme çubuğu. Uygulama destekliyorsa çubuktan sarılır; önceki ve sonraki düğmelerini basılı tutmak da sarar.
 - Çal, duraklat, önceki ve sonraki komutları. Uygulamanın tepki verdiği komut yolu öğrenilip hatırlanır.
-- Teybin kendi ses seviyesini değiştiren çubuk. Android'in medya sesine dokunmaz.
-- Ses tuşu çevrilince teybin penceresi yerine temaya uygun bir ses penceresi.
+- Teybin kendi ses seviyesini değiştiren kalın kaydırıcı. Dokunulan yere atlamaz, parmağın kaydığı kadar değişir. Android'in medya sesine dokunmaz.
+- Ses tuşu çevrilince teybin penceresi yerine aynı kaydırıcı çıkar. CarPlay'in üstünde de çalışır.
 
 ### Sürüş bilgileri
-- Yay biçiminde GPS hız göstergesi ve isteğe bağlı hız sınırı uyarısı.
+- GPS hızı ve isteğe bağlı hız sınırı uyarısı.
 - Akü voltajı. 11,8 V altına düşünce renk değiştirir.
 - Açılışta 10 saniyelik kemer hatırlatması.
 - Teyp 2 saat açık kalınca mola hatırlatması. CarPlay açıkken de görünür.
 
 ### Hızlı ayarlar
-Ekranın üstünden aşağı kaydırınca açılır:
+Ekranın üstünden aşağı kaydırınca, zile ya da alttaki ses sayısına dokununca açılır:
 
 | Öğe | Görevi |
 |---|---|
 | Wi-Fi | Açar veya kapatır. CarPlay bağlıyken kapatmak için ikinci dokunuş ister. |
 | Bluetooth | Teybin Bluetooth ekranını açar |
 | Sessiz | Teybin sesini kapatır veya açar |
-| Görünüm | Otomatik, gündüz ve gece arasında geçer |
+| Uygulamalar | Uygulama listesini açar |
 | Ayarlar | Launcher ayarlarını açar |
 | Parlaklık | Ekran parlaklığı |
 | Ses | Teybin ses seviyesi |
 
 ### Gizlilik
-- İnternet izni yoktur, hiçbir yere veri göndermez.
+- Dışarıya bağlanmaz, hiçbir yere veri göndermez. İnternet izni yalnızca teybin içindeki ZLink servisinden (127.0.0.1) şarkı adını okumak içindir.
 - Ayarlar ve son konum yalnızca teypte saklanır.
 
 ## Ayarlar
 
-Ayarlar ana ekranda görünmez. Açmak için **saate uzun bas** ya da hızlı ayarlardaki **Ayarlar** düğmesine dokun.
+Sol alttaki araç simgesine dokununca uygulama alanında açılır.
 
 ### CarPlay
 
@@ -96,7 +105,7 @@ Ayarlar ana ekranda görünmez. Açmak için **saate uzun bas** ya da hızlı ay
 | Wi-Fi ağını erken aç | CarPlay ağını uyanışta telefonu beklemeden açar | Açık |
 | Sistem ayarlarını değiştirme izni | Wi-Fi ağını erken açmak için. İzin verilince gizlenir. | |
 | Bağlanınca CarPlay'e geç | Ana ekran açıkken kendiliğinden geçer | Açık |
-| ZLink'in bekleme ekranını ört | CarPlay gelene kadar aracı ve aşamaları gösterir | Açık |
+| ZLink'in bekleme ekranını ört | CarPlay gelene kadar ana ekranı gösterir | Açık |
 | Üstte gösterme izni | Örtü için. İzin verilince gizlenir. | |
 | ZLink ekranını izle | Erişilebilirlik servisiyle bekleme yazısını okuyup geçişi buna göre yapar. İsteğe bağlıdır. | Kapalı |
 | Bekleme süresi | Hazır sinyali gelmezse en çok kaç saniye bekleneceği: 4, 6, 8, 12, 16 | 8 |
@@ -106,15 +115,17 @@ Ayarlar ana ekranda görünmez. Açmak için **saate uzun bas** ya da hızlı ay
 
 | Ayar | Açıklama | Varsayılan |
 |---|---|---|
-| İsmin | Karşılama yazısında görünür, en çok 20 karakter | Boş |
-| Plaka | Araç modelinde görünür, en çok 12 karakter | Boş |
-| Gökyüzü | Otomatik, Gündüz, Gece | Otomatik |
-| Renk | Gün batımı, Buz, Nane, Beyaz | Gün batımı |
-| Grafik kalitesi | Otomatik, Yüksek, Orta, Düşük | Otomatik |
-| Chrome butonu | Düğmenin açacağı uygulama | Chrome |
-| YouTube butonu | Düğmenin açacağı uygulama | YouTube |
-| Harita butonu | Düğmenin açacağı uygulama | Seçilmemiş |
-| Telefon butonu | Düğmenin açacağı uygulama | Seçilmemiş |
+| Vurgu rengi | Mavi, Turkuaz, Yeşil, Altın, Turuncu, Kırmızı, Pembe, Mor, Lacivert, Gri | Mavi |
+| Far bilgisi | Teypten gelen far durumu: Yanıyor, Sönük, Gelmiyor | |
+| Far yanınca parlaklığı koru | Teybin gece parlaklığını seçilen parlaklıkla aynı tutar | Açık |
+| Teybin ekran ayarı | Teybin kendi ekran menüsünü açar | |
+| Uygulama alanı | Harita ve müzik, Harita, Müzik | Harita |
+| Plaka | Aracın üstünde görünür, en çok 12 karakter | Boş |
+| İsmin | Hızlı ayarlardaki karşılamada görünür, en çok 20 karakter | Boş |
+
+### Düğmeler
+
+Harita, Telefon, YouTube ve Chrome düğmelerinin açacağı uygulamalar. Ana ekranda düğmeye uzun basarak da değişir.
 
 ### Sürüş
 
@@ -129,7 +140,8 @@ Ayarlar ana ekranda görünmez. Açmak için **saate uzun bas** ya da hızlı ay
 
 | Ayar | Açıklama |
 |---|---|
-| Konum izni | Hız göstergesi ve gün batımı için |
+| Kontak açıkken ekranı açık tut | Marşta ekran sönerse geri açar. Kontak kapanınca karışmaz. Varsayılan: açık. |
+| Konum izni | Harita ve hız göstergesi için |
 | Yakındaki cihazlar izni | "iPhone bulundu" aşaması için. Yalnızca Android 12 ve üstünde görünür. |
 | Müzik bilgisi izni | Çalan şarkıyı göstermek için bildirim erişimi |
 | Kapak resmi izni | CarPlay kapak resmi için depolama okuma. Android 12 ve altında görünür. |
@@ -141,6 +153,7 @@ Ayarlar ana ekranda görünmez. Açmak için **saate uzun bas** ya da hızlı ay
 | Bölüm | Açıklama |
 |---|---|
 | Raporu kopyala | Cihaz, ZLink ve uygulama bilgilerini panoya kopyalar. Yüklü uygulamaların listesini de içerir, paylaşmadan önce göz at. |
+| Kontak, ekran ve far kaydı | Son olaylar. Launcher ya da teyp kapansa da silinmez, marş sorunlarında ilk bakılacak yer. |
 | Uygulama listesi | Yüklü uygulamaları "Kapatılabilir", "Sonradan yüklenenler", "Emin değilim" ve "Dokunma" diye ayırır. Kendisi hiçbir şeyi kapatmaz ya da silmez, uygulamanın Android sayfasını açar. |
 
 ### adb
@@ -158,9 +171,9 @@ Geliştiriciler içindir, normal kullanımda gerekmez.
 
 | Hareket | Sonuç |
 |---|---|
-| Saate uzun basma | Ayarları açar |
+| Sol alttaki araç simgesi ya da saate uzun basma | Ayarları açar |
 | Üstten aşağı kaydırma | Hızlı ayarları açar |
-| Aracı sağa sola sürükleme | Aracı döndürür |
+| Harita ile müzik arasındaki tutamağı kaydırma | O yandaki kartı tüm alana yayar |
 | CarPlay düğmesine uzun basma | ZLink uygulamasını yeniden seçtirir |
 | Chrome, YouTube, Harita veya Telefon'a uzun basma | Düğmenin uygulamasını değiştirir |
 | Ses simgesine dokunma | Sessize alır |
@@ -171,7 +184,7 @@ Geliştiriciler içindir, normal kullanımda gerekmez.
 1. APK'yı [Releases](../../releases) sayfasından indirip teybe kur.
 2. Ana ekran tuşuna basıp **i20 Launcher**'ı seç. Eski ana ekranını silme, yedek olarak kalsın.
 3. **CarPlay** düğmesine dokunup ZLink'i seç.
-4. Saate uzun basıp **CarPlay** ve **Sistem** bölümlerinden izinleri ver.
+4. Sol alttaki araç simgesine dokunup **CarPlay** ve **Sistem** bölümlerinden izinleri ver.
 5. **Görünüm** bölümünden ismini, plakanı ve rengini ayarla.
 
 iPhone'un ZLink ile daha önce en az bir kez eşleşmiş olmalı.
@@ -183,8 +196,9 @@ Hiçbiri zorunlu değildir. Verilmeyen iznin yalnızca kendi özelliği çalış
 | İzin | Ne için |
 |---|---|
 | Üstte gösterme | Bekleme ekranını örtmek ve ses penceresi |
+| İnternet | Yalnızca teybin içindeki ZLink servisinden şarkı bilgisini okumak; dışarıya bağlanılmaz |
 | Bildirim erişimi | Çalan şarkıyı göstermek ve kontrol etmek |
-| Konum | GPS hızı ve gün batımı |
+| Konum | Harita ve GPS hızı |
 | Depolama okuma | CarPlay kapak resmi |
 | Sistem ayarlarını değiştirme | Wi-Fi ağını erken açmak |
 | Yakındaki cihazlar | iPhone'un bağlandığını fark etmek |
@@ -233,10 +247,12 @@ Geliştirme sırasında aynı teypte ölçülen değerler:
 ## Bilinen sınırlar
 
 - Bağlantı süresinin çoğu teybin Bluetooth'u açmasına ve telefonun bağlanmasına gider, launcher bunu kısaltamaz.
-- ZLink, CarPlay'de çalan şarkının adını paylaşmaz. Yalnızca kapak resmi gösterilir.
+- Marşta kontak bir an düşünce teybin servisi launcher'ı ve ZLink'i zorla kapatır, bunu bir uygulama engelleyemez. Launcher kaldığı yerden açılır, CarPlay yeniden bağlanır.
+- Marşta teybin açılış logosu görünüyorsa elektriği kesiliyordur; bu yazılımla değil, besleme kablosu ya da aküyle ilgilidir.
+- CarPlay'de şarkı adı ve süresi, ZLink'in arka plan servisinin teybin içinde açtığı bağlantıdan (127.0.0.1:1555) okunur. ZLink sürümü bunu sunmuyorsa yalnızca kapak görünür. CarPlay'de şarkı çubuktan sarılamaz.
 - Müzik yalnızca Bluetooth'tan çalarken çal ve duraklat düğmeleri çalışmayabilir.
 - Wi-Fi ağı erken açılınca teybin o anki Wi-Fi bağlantısı kopar.
-- Araç modeli ve rengi değiştirilemez.
+- Araç resmi beyaz i20'dir, değiştirilemez.
 - Arayüz yalnızca Türkçedir.
 
 ## Derleme
@@ -259,28 +275,34 @@ Kotlin ve standart Android görünümleri kullanılır, üçüncü taraf kütüp
 |---|---|
 | `App.kt` | Başlangıç, renkler, yazı tipi, animasyon |
 | `MainActivity.kt`, `HomeView.kt` | Ana ekran. Aynı görünüm örtü olarak da kullanılır. |
+| `Dials.kt` | Hız göstergesi, ses ve parlaklık kaydırıcısı |
+| `OfflineMap.kt` | İnternetsiz harita: dosya okuma, kare çizimi ve görünüm |
+| `PhotoView.kt` | Araç resimleri ve üstündeki plaka |
 | `ZLink.kt` | CarPlay durumu, örtü, geçiş ve tanı kaydı |
 | `Hotspot.kt` | Wi-Fi ağını erken açma |
-| `StagePanel.kt` | Bağlantı aşamaları |
-| `CarView.kt`, `Meshes.kt` | 3D araç, gökyüzü ve model yükleme |
 | `MediaService.kt` | Müzik bilgisi ve komutları |
-| `Tw.kt` | Topway arayüzü: ses, parlaklık, akü |
+| `Car.kt` | Kontak ve far: marş kesintisi, far durumu |
+| `PhoneSong.kt` | CarPlay'de çalan şarkının adı ve süresi |
+| `Trip.kt` | Bu sürüşün mesafesi ve hızları |
+| `Tw.kt` | Topway arayüzü: ses, parlaklık, akü, far, kontak |
 | `VolumePopup.kt` | Ses penceresi |
 | `QuickPanel.kt` | Hızlı ayarlar |
-| `SpeedView.kt` | Hız göstergesi |
-| `Apps.kt`, `AppsActivity.kt` | Uygulama listesi ve uygulama seçimi |
-| `SettingsActivity.kt`, `Prefs.kt` | Ayar ekranı ve kayıtlı ayarlar |
+| `Apps.kt` | Uygulama çekmecesi ve uygulama seçimi |
+| `SettingsPanel.kt`, `Prefs.kt` | Ayarlar ve kayıtlı değerler |
 | `WatchService.kt` | İsteğe bağlı ZLink ekranı izleme |
 | `Bloat.kt`, `Adb.kt` | Uygulama raporu ve adb yardımcıları |
 
-- `tools/convert_car.mjs`: GLB modelini uygulamanın biçimine çevirir.
+- `tools/foto/fotograf.swift`: Düz zeminli araç fotoğrafından arabayı keser, gölge ve far ışığı ekler (macOS).
+- `tools/foto/yol.swift`: Sürüş görünümünün yolunu ve far hüzmesini çizer, `fotograf.swift` ile birlikte derlenir.
+- `tools/harita/harita.cpp`: OpenStreetMap dosyasını `app/src/main/assets/harita.bin` biçimine çevirir. Haritayı güncellemek için [Geofabrik](https://download.geofabrik.de/europe/turkey.html)'ten `turkey-latest.osm.pbf` dosyasını indirip yeniden çalıştır.
 - `app/tether/`: `app/libs/tether.jar` dosyasının kaynağı.
 
 ## Lisans
 
 Kod [MIT lisansı](LICENSE) ile yayınlanır. Şu dosyaların kendi lisansları vardır:
 
-- **Araç modeli** (`car_hi.bin`, `car_lo.bin`): "Hyundai Elite i20 2017", zapkolenko07 (Sketchfab), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Sadeleştirildi ve renklendirildi.
+- **Araç resimleri** (`foto_*.png`): Yapay zekâyla (Google Gemini) üretildi.
+- **Harita** (`harita.bin`): © [OpenStreetMap](https://www.openstreetmap.org/copyright) katkıcıları, Open Database License (ODbL) 1.0. 30 Aralık 2026 verisi, sadeleştirildi.
 - **Yazı tipi** (`inter.ttf`): [Inter](https://rsms.me/inter/), SIL Open Font License 1.1.
 
 Bu bağımsız bir projedir. Hyundai, Apple, Google, ZLink ya da teyp üreticisiyle bağlantısı yoktur. Adı geçen markalar sahiplerine aittir.
