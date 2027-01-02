@@ -11,9 +11,9 @@ import android.provider.Settings
 /**
  * Kontak ve far. İkisi de teybin mikrodenetleyicisinden [Tw] üzerinden gelir.
  *
- * Kontak (0x202): 1 kontak gitti, 5 geri geldi, 6 açık (yaklaşık 3 sn'de bir tekrarlanır). Marşta kontak bir an düşer;
- * teybin servisi bunu kapanma sanıp açık uygulamaları, bu launcher'ı da, zorla kapatır ve ekranı söndürebilir. Bunu
- * engelleyemeyiz. Kesintinin kısa olduğunu tanıyıp kaldığımız yerden sürer, kontak açıksa ekranı geri açarız.
+ * Kontak (0x202): 1 kontak gitti (8-10 sn sonra bildirilir), 9 uykuya geçmeden geri geldi, 5 uykudan geri geldi, 6 açık (yaklaşık 3 sn'de bir), 2 marş anı: ekranı 1 sn teybin kendisi karartır. Marşta kontak bir an düşer;
+ * teybin servisi bunu kapanma sanıp açık uygulamaları zorla kapatır ve ekranı söndürebilir. Launcher'ı [Spare] korur;
+ * yine de kapatılırsa kesintinin kısa olduğunu tanıyıp kaldığımız yerden sürer, kontak açıksa ekranı geri açarız.
  *
  * Far (0x204, arg1): teybin gece parlaklığına geçmek için kullandığı bilginin aynısı.
  */
@@ -40,6 +40,7 @@ object Car {
         ZLink.mark(if (!same) "Teyp sıfırdan açıldı (açılış $boot), ${now() / 1000} sn önce" else if (resumed) "Launcher kapatılmıştı, ${gap / 1000.0} sn sonra kaldığı yerden sürüyor" else "Launcher yeniden başladı")
         p.edit().putInt("boot", boot).apply()
         main.postDelayed(poll, 5000)
+        kotlin.concurrent.thread { if (Spare.here && !Spare.on()) Spare.add() }
         // Teybin diğer gece işaretleri. Farla değiştikleri doğrulanmadı: temayı etkilemez, yalnızca kayda geçer.
         fun xt() = try { Settings.System.getString(c.contentResolver, "XTVIEWNight") } catch (_: Exception) { null }
         var was = xt()
@@ -58,6 +59,9 @@ object Car {
     /** Sürüşün başladığı an; mola süresi marşta sıfırlanmasın. */
     var driveFrom: Long get() = p.getLong("drive", now()); set(v) = p.edit().putLong("drive", v).apply()
 
+    @get:SuppressLint("ApplySharedPref") @set:SuppressLint("ApplySharedPref")
+    var zlinkWasFront: Boolean get() = p.getBoolean("zfront", false); set(v) { if (v != zlinkWasFront) p.edit().putBoolean("zfront", v).commit() }
+
     // ---- Kontak
     private var last = -1
     private var offAt = 0L
@@ -66,17 +70,23 @@ object Car {
 
     fun power(s: Int) {
         if (s != last) {
+            // Kapanırken önde ZLink varsa teyp uyanınca onu yeniden açar. Teyp süreci öldürüp yeniden başlattıysa bilgi tazelenmez.
+            if ((s == 1 || s == 4) && last != 1 && last != 4 && now() - android.os.Process.getStartElapsedRealtime() > 20_000) zlinkWasFront = ZLink.front
             ZLink.mark("Kontak durumu: $last > $s"); last = s
             if (s == 1) { offAt = now(); save() }
         }
-        if (s != 5 && s != 6) return
+        if (s != 5 && s != 6 && s != 9) return
         // Ekran söndükten sonra da "kontak açık" geliyorsa sönmemesi gerekiyordu. Kontak kapalıyken bu bilgi gelmez, akü bitmez.
-        if (darkAt > 0 && !interactive && now() - darkAt < 60_000 && Prefs.stayOn) { darkAt = 0; wakeScreen() }
+        // Uyanırken ekranı teyp kendisi açar. Aynı anda biz de açarsak denetleyici ekranı dinlenme kipine alıyor ve karanlık kalıyor: önce ona süre ver.
+        if (darkAt > 0 && !interactive && now() - darkAt < 60_000 && Prefs.stayOn) { if (!saving) { saving = true; main.postDelayed(rescue, 6000) } }
         if (offAt > 0) { val gap = now() - offAt; offAt = 0; ZLink.ignition(gap) }
     }
     fun screenOff() { darkAt = now(); save(); Trip.stop() }
-    fun screenOn() { darkAt = 0 }
+    fun screenOn() { darkAt = 0; Trip.start() } // launcher artık kapatılmadığı için CarPlay öndeyken de yeniden başlamalı
 
+    /** Teyp 6 saniyede ekranı açmadıysa ve kontak hâlâ açıksa. */
+    private var saving = false
+    private val rescue = Runnable { saving = false; if (darkAt > 0 && !interactive && (last == 6 || last == 9)) { darkAt = 0; wakeScreen() } }
     @Suppress("DEPRECATION")
     private fun wakeScreen() {
         ZLink.mark("Kontak açık ama ekran sönmüş, geri açılıyor")
@@ -112,6 +122,20 @@ object Car {
         if (first) ZLink.mark("Far bilgisi geliyor: ${if (on) "yanıyor" else "sönük"}")
         main.postDelayed(apply, if (first) 0 else if (on) 150 else 1200)
     }
+}
+
+/** Teybin kontak düşünce kapatmadığı uygulamaların listesi: her satırda bir paket adı. com.tw.service her kapanışta yeniden okur. */
+object Spare {
+    private val f = java.io.File(android.os.Environment.getExternalStorageDirectory(), ".Tcfg/sleepKillPackage.cfg")
+    private val me get() = App.instance.packageName
+    val here get() = f.parentFile!!.isDirectory
+    fun on() = try { f.readLines().any { it.trim() == me } } catch (_: Exception) { false }
+    /** Listedeki başka satırlara dokunmaz. */
+    fun add() = try {
+        val old = if (f.exists()) f.readText() else ""
+        if (!on()) f.writeText(old + (if (old.isEmpty() || old.endsWith("\n")) "" else "\n") + me + "\n")
+        ZLink.mark("Launcher, marşta kapatılmayacaklar listesine yazıldı"); on()
+    } catch (e: Exception) { ZLink.note("Kapatılmayacaklar listesi yazılamadı: ${e.message}"); false }
 }
 
 /** Görünümü belirleyen her şey. Biri değişince açık olan bütün ekranlar, CarPlay üstündeki ses penceresi de, yenilenir. */

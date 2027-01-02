@@ -40,6 +40,6 @@ class MainActivity : Activity() {
     override fun onPause() { super.onPause(); home.leaving(); ZLink.homeVisible = false }
     override fun onDestroy() { super.onDestroy(); if (ZLink.home === home) ZLink.home = null }
     override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) immersive() }
-    override fun onRequestPermissionsResult(r: Int, p: Array<out String>, g: IntArray) { ZLink.loadCover(); home.permissionsChanged() }
+    override fun onRequestPermissionsResult(r: Int, p: Array<out String>, g: IntArray) { if (r == 3) Spare.add(); ZLink.loadCover(); home.permissionsChanged() }
     @Deprecated("Ana ekranda geri tuşu yalnızca açık paneli kapatır") override fun onBackPressed() { home.back() }
 }

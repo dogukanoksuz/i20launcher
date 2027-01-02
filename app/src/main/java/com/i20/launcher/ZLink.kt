@@ -52,7 +52,8 @@ object ZLink {
     var homeVisible = false
         set(v) { if (field && !v) { homeLeft = SystemClock.elapsedRealtime(); pushedAway() }; field = v
             spare?.visibility = if (v) android.view.View.VISIBLE else android.view.View.INVISIBLE // başka uygulamanın üstünde durmasın
-            if (v) { userOpened = false; if (pending) { pending = false; if (state == State.CONNECTED && Prefs.autoSwitch) main.post { enter(true) } } } }
+            if (v) { if (returning) { returning = false; main.postDelayed({ if (homeVisible && !waiting) dropCurtain() }, 250) }
+                userOpened = false; if (pending) { pending = false; if (state == State.CONNECTED && Prefs.autoSwitch) main.post { enter(true) } } } }
     private var wokeAt = 0L
     val justWoke get() = SystemClock.elapsedRealtime() - wokeAt < 30_000
     /** Launcher'dan bir uygulama açıldı: öne gelen ZLink değil, örtme. */
@@ -61,10 +62,28 @@ object ZLink {
      * bu yüzden ana ekran arkaya itildiği an örtülür. Gelen ZLink değilse örtü hemen kalkar. */
     private fun pushedAway() {
         val now = SystemClock.elapsedRealtime()
+        if (Car.zlinkWasFront && state != State.CONNECTED && Car.interactive && !userOpened && now - wokeAt < 20_000 && now - ownLaunch > 1500) {
+            Car.zlinkWasFront = false
+            note("Teyp kapanmadan önceki ZLink'i öne aldı, ana ekrana dönülüyor")
+            if (curtain == null && Prefs.cover && Settings.canDrawOverlays(app)) raiseCurtain()
+            return goHome()
+        }
         if (state != State.CONNECTING || !Car.interactive || curtain != null || userOpened || !Prefs.cover || now - wokeAt > 20_000 || now - ownLaunch < 1500 || !Settings.canDrawOverlays(app)) return
         // Teyp bazen bizim ana ekranımızı yeniden açıyor: hemen geri geldiyse örtüyü harcama
         main.postDelayed({ if (!homeVisible && curtain == null && state == State.CONNECTING) coverPushed() }, 80)
     }
+    /** Launcher'ı öne alır; örtü varsa ana ekran gerçekten gelince kalkar. ZLink arkada bağlanmayı sürdürür. */
+    private var returning = false
+    private fun goHome() {
+        returning = true
+        main.postDelayed({
+            // Arka plandan ekran açmak "üstte gösterme" izniyle serbesttir
+            if (!homeVisible) try { app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)) } catch (e: Exception) { note("Ana ekrana dönülemedi: ${e.message}") }
+        }, 120)
+        main.postDelayed({ if (returning) { returning = false; if (!waiting) dropCurtain() } }, 5000)
+    }
+    /** ZLink gerçekten önde mi? "Gizlendim" haberi gelmeyebilir, ana ekran öndeyse önde değildir. */
+    val front get() = page && !homeVisible
     private fun coverPushed() {
         note("Uyanışta ana ekran arkaya itildi, örtülüyor"); raiseCurtain()
         main.postDelayed({ if (curtain != null && !page && state == State.CONNECTING) { note("Öne gelen ZLink değil, örtü kaldırıldı"); dropCurtain(); main.postDelayed(::prepare, 500) } }, 1200)
@@ -109,6 +128,8 @@ object ZLink {
     fun ignition(gap: Long) {
         settle(); if (gap >= Car.BLIP) return
         mark("Kontak ${gap / 1000.0} sn sonra geri geldi"); wokeAt = SystemClock.elapsedRealtime()
+        // Teyp ZLink'i kapattı; "koptu" haberi gelmeden ölmüş olabilir
+        if (state == State.CONNECTED) { reset(); set(State.IDLE) }
         if (state == State.CONNECTING) Prefs.zlink?.let(::launch) else autoStart()
     }
     /** Far, renk ya da yerleşim değişti. */
@@ -128,20 +149,36 @@ object ZLink {
             note("Yayın: ${i.action} [$extras]")
             when (i.getStringExtra("status")?.uppercase(Locale.ROOT)) {
                 "ACTION_ZJ_PHONEFOUND" -> found()
-                "MAIN_PAGE_SHOW" -> { page = true; again(); if (state == State.CONNECTING) cover() else if (waiting) soon(2300) }
+                "MAIN_PAGE_SHOW" -> { page = true; again(); if (state == State.CONNECTING) cover() else if (waiting) soon(2300)
+                    // Uyanışta teybin açtığı ZLink geç çizilirse örtü kaçabilir: kullanıcı açmadıysa ana ekrana dön
+                    val now = SystemClock.elapsedRealtime()
+                    if (!homeVisible && curtain == null && !userOpened && (state == State.CONNECTING || state == State.FAILED) && homeLeft - wokeAt in 0..20_000 && now - homeLeft < 15_000 && homeLeft - ownLaunch > 1500) { note("ZLink uyanışta önde kaldı, ana ekrana dönülüyor"); goHome() } }
                 "MAIN_PAGE_HIDDEN" -> { page = false; if (curtain != null && homeVisible) dropCurtain() }
                 "CONNECTED" -> { i.getStringExtra("phoneMode")?.let { Prefs.wireless = it.contains("wireless") }; connected() }
                 "MAIN_AUDIO_START" -> { audio = true; alive("ses başladı"); changed() }
                 "MAIN_AUDIO_STOP" -> { audio = false; changed() }
                 "REFRESH_JEPG" -> { jpegAt = SystemClock.elapsedRealtime(); alive("kapak geldi"); main.postDelayed(::loadCover, 350)
                     if (waiting && clear >= 0) main.postDelayed({ if (clear >= 0) ready() }, 900) }
-                "DISCONNECT", "DISCONNECTED" -> { lostAt = SystemClock.elapsedRealtime(); audio = null; cover = null; if (state == State.CONNECTED) { reset(); set(State.FAILED) } }
+                "DISCONNECT", "DISCONNECTED" -> { lostAt = SystemClock.elapsedRealtime(); audio = null; cover = null; if (state == State.CONNECTED) lost() }
                 // Diğer durumlar tanı kaydına düşer.
             }
         }
     }
     /** ZLink'in ekranı önde mi? */
     private var page = false
+    private var retries = 0
+    /** Bağlantı koptu. Ekranda ZLink'in boş bekleme ekranı kalmasın; hemen koptuysa bir kez daha bağlan. */
+    private fun lost() {
+        val lived = SystemClock.elapsedRealtime() - connectedAt; val under = front; val top = curtain
+        if (lived > 60_000) retries = 0
+        if (under && top != null) { main.removeCallbacksAndMessages(null); waiting = false; stage = 0 } else reset()
+        set(State.FAILED); note("CarPlay ${lived / 1000} sn sonra koptu")
+        if (under) { userOpened = false; if (curtain == null && Prefs.cover && Settings.canDrawOverlays(app)) raiseCurtain(); goHome() }
+        // Kontak kapanırken de kopar: o zaman deneme, kontak dönünce zaten yeniden bağlanılır
+        if (lived < 30_000 && retries < 3 && Prefs.autoConnect) main.postDelayed({
+            if (state == State.FAILED && Car.power != 1 && Car.power != 4 && Car.interactive) { retries++; note("Hemen koptu, yeniden bağlanılıyor ($retries)"); start(true) }
+        }, 2500)
+    }
     private var lostAt = -60_000L
     /** Son kapak resmi yayını: müzik komutunun işe yaradığını da gösterir. */
     var jpegAt = 0L; private set
@@ -171,10 +208,11 @@ object ZLink {
 
     /** ZLink telefonu buldu ve birazdan öne çıkacak: ondan önce örtüyü kur. */
     private fun found() {
+        Hotspot.phoneFound()
         if (state == State.CONNECTED) return
         if (state != State.CONNECTING) { startedAt = SystemClock.elapsedRealtime(); state = State.CONNECTING }
         main.removeCallbacksAndMessages(null); step(2)
-        main.postDelayed({ if (state == State.CONNECTING) { note("Telefon bulundu ama bağlanmadı"); reset(); set(State.FAILED) } }, 40_000)
+        main.postDelayed({ if (state == State.CONNECTING) { note("Telefon bulundu ama bağlanmadı"); failed() } }, 40_000)
         cover()
     }
 
@@ -188,10 +226,11 @@ object ZLink {
     /** Kendiliğinden başlatma; ayardan kapatılabilir. */
     fun autoStart() { if (Prefs.autoConnect || Prefs.zlink == null) start() }
 
-    fun start() {
+    /** [keep]: ana ekrana dönüş sürüyorsa onu yarıda kesme. */
+    fun start(keep: Boolean = false) {
         val pkg = Prefs.zlink ?: return set(State.NOT_SET)
         if (state == State.CONNECTING || state == State.CONNECTED) return
-        reset()
+        if (!keep || !returning) reset()
         startedAt = SystemClock.elapsedRealtime()
         set(State.CONNECTING)
         val found = launch(pkg)
@@ -214,7 +253,13 @@ object ZLink {
 
     fun retry() { reset(); set(State.IDLE); start() }
 
-    private fun fallback() { if (state == State.CONNECTING) { note("Bağlantı sinyali gelmedi"); set(State.FAILED) } }
+    private fun fallback() { if (state == State.CONNECTING) { note("Bağlantı sinyali gelmedi"); failed() } }
+    /** Bağlanamadı: örtünün altında ZLink'in bekleme ekranı kaldıysa onu göstermeden ana ekrana dön. */
+    private fun failed() {
+        val under = curtain != null && !homeVisible
+        if (!under) reset() else { main.removeCallbacksAndMessages(null); waiting = false; stage = 0 }
+        set(State.FAILED); if (under) goHome()
+    }
 
     private fun connected(late: Boolean = false) {
         if (state == State.CONNECTED) return
@@ -231,11 +276,11 @@ object ZLink {
         stage = 0
         waiting = true; clear = 0; step(3)
         if (curtain == null && Prefs.cover && Settings.canDrawOverlays(app)) raiseCurtain()
-        if (curtain != null && Prefs.autoSwitch && !page) openUnder()
+        if (curtain != null && Prefs.autoSwitch && !front) openUnder()
         // Perde izni yoksa kendi ekranımızda bekleyip sonra geçeriz.
         main.postDelayed({ note("Süre doldu, geçiliyor"); ready() }, if (late) 4000 else Prefs.wait * 1000L)
         if (curtain != null) main.postDelayed(probe, 600)
-        if (page) soon(1900)
+        if (front) soon(1900)
     }
     /** ZLink bağlandı haberini ilk görüntü karesiyle birlikte veriyor, çizmesi teypte 0,8 ile 2,4 sn arasında ölçüldü. Erken kalkarsa ZLink'in beyaz ekranı görünür. */
     private fun soon(ms: Long) { main.postDelayed({ if (waiting && clear >= 0) { note("CarPlay görüntüsü hazır"); ready() } }, ms) }
@@ -305,9 +350,10 @@ object ZLink {
     /** Tamamen saydam ve dokunulmaz kurulur: yüzeyi hazırdır, göstermek yalnızca saydamlığı değiştirir. */
     private fun build(): HomeView {
         val v = HomeView(designContext(app), true)
-        // Sağda 1 piksel açık kalır: sistem ZLink'i "tamamen örtülü" sayarsa izleme servisi onu göremez.
+        // İzleme açıksa sağda 1 piksel açık kalır: sistem ZLink'i "tamamen örtülü" sayarsa izleme servisi onu göremez. Kapalıysa gerek yok, orada beyaz çizgi görünür.
+        val gap = if (WatchService.instance != null) 1 else 0
         val m = android.util.DisplayMetrics().also { @Suppress("DEPRECATION") app.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(0).getRealMetrics(it) }
-        val lp = WindowManager.LayoutParams(m.widthPixels - 1, m.heightPixels, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        val lp = WindowManager.LayoutParams(m.widthPixels - gap, m.heightPixels, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.OPAQUE).apply { gravity = android.view.Gravity.TOP or android.view.Gravity.LEFT; alpha = 0f; windowAnimations = 0; if (Build.VERSION.SDK_INT >= 30) { fitInsetsTypes = 0 }
@@ -335,13 +381,15 @@ object ZLink {
     /** Örtü gerçekten ekrana çizilince ZLink'i öne alır. */
     private fun openUnder() {
         if (up) return Unit.also { open() }
-        var done = false; val go = { if (!done && waiting) { done = true; if (!page) open() } }
+        var done = false; val go = { if (!done && waiting) { done = true; if (!front) open() } }
         onUp = go; main.postDelayed({ go() }, 1500)
     }
 
     private fun dropCurtain() {
         curtain?.let { it.stop(); app.getSystemService(WindowManager::class.java).removeView(it) }
         curtain = null; onUp = null; up = false
+        // Bağlanırken örtü yeniden gerekebilir: hazırda beklemezse ZLink yaklaşık 1 sn görünüyor
+        if (state == State.CONNECTING) main.postDelayed(::prepare, 300)
     }
 
     private fun reset() { main.removeCallbacksAndMessages(null); waiting = false; stage = 0; dropCurtain() }

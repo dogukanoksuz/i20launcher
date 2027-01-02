@@ -9,8 +9,8 @@ object Prefs {
     var zlink: String? get() = p.getString("zlink", null); set(v) = p.edit().putString("zlink", v).apply()
     var autoSwitch: Boolean get() = p.getBoolean("auto", true); set(v) = p.edit().putBoolean("auto", v).apply()
     var autoConnect: Boolean get() = p.getBoolean("connect", true); set(v) = p.edit().putBoolean("connect", v).apply()
-    /** CarPlay Wi-Fi ağını teyp uyanınca telefonu beklemeden aç. */
-    var earlyWifi: Boolean get() = p.getBoolean("earlywifi", true); set(v) = p.edit().putBoolean("earlywifi", v).apply()
+    /** CarPlay Wi-Fi ağını teyp uyanınca telefonu beklemeden aç. Varsayılan kapalı: telefon ağa ZLink hazır olmadan giriyor, ZLink onu atınca bağlantı kopabiliyor. */
+    var earlyWifi: Boolean get() = p.getBoolean("earlywifi2", false); set(v) = p.edit().putBoolean("earlywifi2", v).apply()
     /** Son CarPlay bağlantısı kablosuz muydu? */
     var wireless: Boolean get() = p.getBoolean("wireless", true); set(v) { if (v != wireless) p.edit().putBoolean("wireless", v).apply() }
     /** Uygulamanın müzik komutlarında tepki verdiği yol. */

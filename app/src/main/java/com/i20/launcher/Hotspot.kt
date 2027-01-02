@@ -63,6 +63,8 @@ object Hotspot {
         main.postDelayed(::giveBack, 30_000)
     }
 
+    /** Telefon bulundu: ağ artık ZLink'in. Bağlantı sonra kopsa da kapatılmaz, yoksa yeniden bağlanamaz. */
+    fun phoneFound() { ours = false }
     /** Telefon gelmediyse ağı kapat: teyp kendi Wi-Fi'sine dönebilsin. Telefon bulunduysa ağ artık ZLink'indir. */
     private fun giveBack() {
         if (!ours) return

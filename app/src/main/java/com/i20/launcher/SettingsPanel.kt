@@ -74,8 +74,7 @@ class SettingsPanel(c: Context, p: Palette, private val a: Activity, private val
                 background = LayerDrawable(arrayOf(ring, dot)).apply { val q = context.dp(6); setLayerInset(1, q, q, q, q) }
                 setOnClickListener { Prefs.accent = i; Look.check() } }, lp(50, 50, if (i > 0) 5 else 0)) } })
         row("Far bilgisi", "Farı yakınca ekrandaki aracın farları da yanar. Yakıp söndür, buradaki yazı değişmeli.", plain(when (Prefs.lights) { 1 -> "Yanıyor"; 0 -> "Sönük"; else -> "Gelmiyor" })) { build() }
-        toggle("Far yanınca parlaklığı koru", "Teybin gece parlaklığını seçtiğin parlaklıkla aynı tutar", Prefs.sameLight) { Prefs.sameLight = it }
-        row("Teybin ekran ayarı", "Ekran farla yine kısılıyorsa teybin kendi menüsünde parlaklık modunu Gündüz yap. Aracın farları ekranda yanmaz olursa Otomatik'e geri al.", value("Aç")) { start(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
+        toggle("Far yanınca parlaklığı koru", "Teybin parlaklık kipini Gündüz yapar. Kapatınca Otomatik'e döner, teyp farla ekranı kısar.", Prefs.sameLight) { Tw.keepLight(it) }
         choice("Uygulama alanı", "Haritadaki ve müzikteki büyütme düğmesi de aynı işi yapar", listOf("Harita ve müzik", "Harita", "Müzik"), Prefs.pane) { Prefs.pane = it; Look.check() }
         row("Plaka", "Aracın üstünde görünür", if (Prefs.plate.isBlank()) action("Ekle") else value(Prefs.plate)) { ask("Plaka", Prefs.plate) { Prefs.plate = it.uppercase(java.util.Locale("tr", "TR")).take(12) } }
         row("İsmin", "Hızlı ayarlardaki karşılamada görünür", if (Prefs.name.isBlank()) action("Ekle") else value(Prefs.name)) { ask("İsmin", Prefs.name) { Prefs.name = it.take(20) } }
@@ -88,7 +87,7 @@ class SettingsPanel(c: Context, p: Palette, private val a: Activity, private val
     private fun carplay() {
         row("CarPlay uygulaması", Prefs.zlink ?: "ZLink'i yüklü uygulamalardan seç", if (Prefs.zlink == null) action("Seç") else value("Değiştir")) { go("pick:zlink") }
         toggle("CarPlay'i kendiliğinden bağla", "Kapalıysa CarPlay düğmesine basınca bağlanır. Kablosuz CarPlay açılınca iPhone, teybin Bluetooth'undan ayrılır.", Prefs.autoConnect) { Prefs.autoConnect = it }
-        toggle("Wi-Fi ağını erken aç", "Teyp uyanınca CarPlay'in ağı telefonu beklemeden açılır. Teyp başka bir Wi-Fi'ye bağlıysa o kopar.", Prefs.earlyWifi) { Prefs.earlyWifi = it }
+        toggle("Wi-Fi ağını erken aç", "Bağlanmayı 1-2 saniye kısaltabilir ama ilk bağlantının kopmasına yol açabilir. Sorun yaşarsan kapalı tut.", Prefs.earlyWifi) { Prefs.earlyWifi = it }
         if (Prefs.earlyWifi && !Hotspot.allowed(context)) row("Sistem ayarlarını değiştirme izni", "Yalnızca Wi-Fi ağını erken açmak için gerekli", action("İzin ver")) { start(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}"))) }
         toggle("Bağlanınca CarPlay'e geç", "Yalnızca ana ekran açıkken geçer", Prefs.autoSwitch) { Prefs.autoSwitch = it }
         toggle("ZLink'in bekleme ekranını ört", "CarPlay gelene kadar bu ekran görünür, aşamalar alt sıradaki CarPlay düğmesinin yanında yazar. Üstte gösterme izni ister.", Prefs.cover) { Prefs.cover = it }
@@ -99,12 +98,14 @@ class SettingsPanel(c: Context, p: Palette, private val a: Activity, private val
     }
     private fun driving() {
         toggle("GPS hızı", "Konum izni ve GPS anteni ister, internet istemez", Prefs.speed) { Prefs.speed = it }
+        row("GPS durumu", Gps.status() + ". Sinyal 35'in altındaysa konumu bulmak dakikalar sürer: anteni cama yakın, metalden uzak bir yere al.", action("Yenile")) { build() }
         val limits = listOf(0, 50, 82, 90, 110, 120, 130); choice("Hız uyarısı", "Ana ekran açıkken, km/sa", limits.map { if (it == 0) "Kapalı" else "$it" }, limits.indexOf(Prefs.limit).coerceAtLeast(0)) { Prefs.limit = limits[it] }
         toggle("Kemer hatırlatması", "Açılışta 10 saniye. Kemerin takılı olduğunu bilmez.", Prefs.belt) { Prefs.belt = it }
         toggle("Mola hatırlatması", "Teyp 2 saat açık kalınca", Prefs.rest) { Prefs.rest = it }
     }
     private fun system() {
         toggle("Kontak açıkken ekranı açık tut", "Marşta ekran sönerse geri açar. Kontak kapanınca karışmaz.", Prefs.stayOn) { Prefs.stayOn = it }
+        if (Spare.here) { val ok = Spare.on(); row("Marşta launcher kapanmasın", "Teyp kontak düşünce uygulamaları zorla kapatır. Launcher, teybin kapatılmayacaklar listesine yazılır.", if (ok) plain("Açık") else action("Aç")) { if (!ok) { if (!Spare.add()) a.requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 3); build() } } }
         permit("Konum izni", "Harita ve hız için", 1, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
         if (android.os.Build.VERSION.SDK_INT >= 31) permit("Yakındaki cihazlar izni", "\"iPhone bulundu\" aşamasını gösterebilmek için", 2, Manifest.permission.BLUETOOTH_CONNECT)
         val media = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty().contains(context.packageName)

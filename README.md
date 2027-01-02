@@ -102,7 +102,7 @@ Sol alttaki araç simgesine dokununca uygulama alanında açılır.
 |---|---|---|
 | CarPlay uygulaması | Bağlantıyı kuracak ZLink uygulaması | Seçilmemiş |
 | CarPlay'i kendiliğinden bağla | Kapalıysa CarPlay düğmesine basınca bağlanır | Açık |
-| Wi-Fi ağını erken aç | CarPlay ağını uyanışta telefonu beklemeden açar | Açık |
+| Wi-Fi ağını erken aç | CarPlay ağını uyanışta telefonu beklemeden açar. Bağlantının hemen kopmasına yol açabilir. | Kapalı |
 | Sistem ayarlarını değiştirme izni | Wi-Fi ağını erken açmak için. İzin verilince gizlenir. | |
 | Bağlanınca CarPlay'e geç | Ana ekran açıkken kendiliğinden geçer | Açık |
 | ZLink'in bekleme ekranını ört | CarPlay gelene kadar ana ekranı gösterir | Açık |
@@ -117,8 +117,7 @@ Sol alttaki araç simgesine dokununca uygulama alanında açılır.
 |---|---|---|
 | Vurgu rengi | Mavi, Turkuaz, Yeşil, Altın, Turuncu, Kırmızı, Pembe, Mor, Lacivert, Gri | Mavi |
 | Far bilgisi | Teypten gelen far durumu: Yanıyor, Sönük, Gelmiyor | |
-| Far yanınca parlaklığı koru | Teybin gece parlaklığını seçilen parlaklıkla aynı tutar | Açık |
-| Teybin ekran ayarı | Teybin kendi ekran menüsünü açar | |
+| Far yanınca parlaklığı koru | Teybin parlaklık kipini "Gündüz" yapar, far yanınca ekran kısılmaz. Kapatınca "Otomatik"e döner. | Açık |
 | Uygulama alanı | Harita ve müzik, Harita, Müzik | Harita |
 | Plaka | Aracın üstünde görünür, en çok 12 karakter | Boş |
 | İsmin | Hızlı ayarlardaki karşılamada görünür, en çok 20 karakter | Boş |
@@ -132,6 +131,7 @@ Harita, Telefon, YouTube ve Chrome düğmelerinin açacağı uygulamalar. Ana ek
 | Ayar | Açıklama | Varsayılan |
 |---|---|---|
 | GPS hızı | Hız göstergesi. Konum izni ve GPS anteni ister. | Açık |
+| GPS durumu | Görülen uydu sayısı ve sinyal gücü. Konum bulma ve kopma anları Rapor'daki kayda yazılır. | |
 | Hız uyarısı | Kapalı, 50, 82, 90, 110, 120, 130 km/sa. Ana ekran açıkken çalışır. | Kapalı |
 | Kemer hatırlatması | Açılışta 10 saniye görünür. Kemerin takılı olduğunu bilmez. | Açık |
 | Mola hatırlatması | Teyp 2 saat açık kalınca | Açık |
@@ -140,6 +140,7 @@ Harita, Telefon, YouTube ve Chrome düğmelerinin açacağı uygulamalar. Ana ek
 
 | Ayar | Açıklama |
 |---|---|
+| Marşta launcher kapanmasın | Launcher'ı teybin kapatmadığı uygulamalar listesine yazar (`.Tcfg/sleepKillPackage.cfg`). Topway teyplerde görünür. |
 | Kontak açıkken ekranı açık tut | Marşta ekran sönerse geri açar. Kontak kapanınca karışmaz. Varsayılan: açık. |
 | Konum izni | Harita ve hız göstergesi için |
 | Yakındaki cihazlar izni | "iPhone bulundu" aşaması için. Yalnızca Android 12 ve üstünde görünür. |
@@ -200,6 +201,7 @@ Hiçbiri zorunlu değildir. Verilmeyen iznin yalnızca kendi özelliği çalış
 | Bildirim erişimi | Çalan şarkıyı göstermek ve kontrol etmek |
 | Konum | Harita ve GPS hızı |
 | Depolama okuma | CarPlay kapak resmi |
+| Depolama yazma | Yalnızca teybin marşta kapatmayacağı uygulamalar listesine launcher'ı eklemek (Android 10 ve altı) |
 | Sistem ayarlarını değiştirme | Wi-Fi ağını erken açmak |
 | Yakındaki cihazlar | iPhone'un bağlandığını fark etmek |
 | Erişilebilirlik | ZLink'in bekleme yazısını okumak, isteğe bağlı |
@@ -229,10 +231,11 @@ Android 8.0 ve üstüne kurulabilir. Arayüz ekran boyutuna göre ölçeklenir, 
 ZLink değiştirilmez. Launcher onun sistem içinde yayınladığı durumları dinler:
 
 1. Teyp uyanınca ZLink servisi başlatılır ve görünmez bir örtü hazırlanır.
-2. Teyp uçak modunu kapatıp Wi-Fi'yi açınca CarPlay ağı başlatılır.
+2. Teyp son açık uygulama diye ZLink'i öne alırsa launcher geri gelir, ZLink arkada bağlanmayı sürdürür.
 3. ZLink telefonu bulup öne geçerken örtü görünür yapılır.
 4. Bağlantı kurulunca, ZLink görüntüyü çizene kadar kısa bir süre beklenir.
 5. Örtü kalkar, altında hazır CarPlay ekranı vardır.
+6. Bağlantı ilk 30 saniyede koparsa ana ekrana dönülür ve en fazla 3 kez yeniden bağlanılır.
 
 Geliştirme sırasında aynı teypte ölçülen değerler:
 
@@ -247,7 +250,9 @@ Geliştirme sırasında aynı teypte ölçülen değerler:
 ## Bilinen sınırlar
 
 - Bağlantı süresinin çoğu teybin Bluetooth'u açmasına ve telefonun bağlanmasına gider, launcher bunu kısaltamaz.
-- Marşta kontak bir an düşünce teybin servisi launcher'ı ve ZLink'i zorla kapatır, bunu bir uygulama engelleyemez. Launcher kaldığı yerden açılır, CarPlay yeniden bağlanır.
+- Marşta kontak bir an düşünce teybin servisi açık uygulamaları zorla kapatır. Launcher, teybin istisna listesindeyse açık kalır; ZLink yine kapanır, CarPlay yeniden bağlanır.
+- Marşta ekran yaklaşık 1 saniye kararabilir. Denenen teypte bunu denetleyici, büyük olasılıkla voltaj düştüğü için yapıyor; launcher engelleyemez.
+- "Bu sürüş" 5 km/sa altındaki ilerlemeyi saymaz, böylece dururken GPS titremesi yazılmaz.
 - Marşta teybin açılış logosu görünüyorsa elektriği kesiliyordur; bu yazılımla değil, besleme kablosu ya da aküyle ilgilidir.
 - CarPlay'de şarkı adı ve süresi, ZLink'in arka plan servisinin teybin içinde açtığı bağlantıdan (127.0.0.1:1555) okunur. ZLink sürümü bunu sunmuyorsa yalnızca kapak görünür. CarPlay'de şarkı çubuktan sarılamaz.
 - Müzik yalnızca Bluetooth'tan çalarken çal ve duraklat düğmeleri çalışmayabilir.
